@@ -29,16 +29,28 @@ class MainActivity : Activity() {
             setPadding(16, 8, 24, 8)
         }
         val btnNew = Button(this).apply {
-            text = "Novo jogo"
+            text = "Novo"
             setOnClickListener { game.newGame(); musica.proxima() }
         }
         val btnUndo = Button(this).apply {
             text = "Desfazer"
             setOnClickListener { game.undo() }
         }
+        val prefs = getSharedPreferences("solitario", MODE_PRIVATE)
+        game.drawCount = prefs.getInt("tirar", 1)
+        val btnTirar = Button(this).apply {
+            text = if (game.drawCount == 3) "Tirar 3" else "Tirar 1"
+            setOnClickListener {
+                val n = if (game.drawCount == 3) 1 else 3
+                game.drawCount = n
+                prefs.edit().putInt("tirar", n).apply()
+                text = if (n == 3) "Tirar 3" else "Tirar 1"
+                musica.proxima()
+            }
+        }
         val btnMusica = Button(this).apply {
-            text = if (musica.ligada) "♪ Música" else "♪ Sem som"
-            setOnClickListener { text = if (musica.alternar()) "♪ Música" else "♪ Sem som" }
+            text = if (musica.ligada) "♪" else "Sem ♪"
+            setOnClickListener { text = if (musica.alternar()) "♪" else "Sem ♪" }
         }
         val info = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -47,6 +59,7 @@ class MainActivity : Activity() {
         }
         bar.addView(btnNew, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         bar.addView(btnUndo, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        bar.addView(btnTirar, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         bar.addView(btnMusica, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         bar.addView(info, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 

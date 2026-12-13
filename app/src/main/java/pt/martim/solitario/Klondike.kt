@@ -10,7 +10,7 @@ enum class PileType { STOCK, WASTE, FOUNDATION, TABLEAU }
 
 data class PileRef(val type: PileType, val index: Int = 0)
 
-// Regras do Solitário clássico (Klondike), tirando uma carta de cada vez
+// Regras do Solitário clássico (Klondike): tirar 1 ou 3 cartas de cada vez
 class Klondike {
     val stock = mutableListOf<Card>()        // monte por virar
     val waste = mutableListOf<Card>()        // cartas viradas do monte
@@ -20,7 +20,14 @@ class Klondike {
     var moves = 0
         private set
 
-    private class Snapshot(val piles: List<List<Card>>, val moves: Int)
+    /** Quantas cartas saem de cada vez que se toca no monte (1 ou 3). */
+    var drawCount = 1
+
+    /** Quantas cartas viradas se veem em leque (no modo de 3). */
+    var wasteFan = 0
+        private set
+
+    private class Snapshot(val piles: List<List<Card>>, val moves: Int, val fan: Int)
     private val history = ArrayDeque<Snapshot>()
 
     private fun allPiles(): List<MutableList<Card>> = listOf(stock, waste) + foundations + tableau
@@ -36,6 +43,7 @@ class Klondike {
         allPiles().forEach { it.clear() }
         history.clear()
         moves = 0
+        wasteFan = 0
         val deck = (0 until 4).flatMap { s -> (1..13).map { r -> Card(s, r) } }.shuffled().toMutableList()
         for (i in 0 until 7) {
             for (j in i until 7) tableau[j].add(deck.removeAt(deck.lastIndex))
@@ -45,7 +53,7 @@ class Klondike {
     }
 
     private fun save() {
-        history.addLast(Snapshot(allPiles().map { p -> p.map { it.copy() } }, moves))
+        history.addLast(Snapshot(allPiles().map { p -> p.map { it.copy() } }, moves, wasteFan))
         if (history.size > 300) history.removeFirst()
     }
 
@@ -56,6 +64,7 @@ class Klondike {
             p.addAll(saved)
         }
         moves = s.moves
+        wasteFan = s.fan
         return true
     }
 
@@ -69,10 +78,15 @@ class Klondike {
                 c.faceUp = false
                 stock.add(c)
             }
+            wasteFan = 0
         } else {
-            val c = stock.removeAt(stock.lastIndex)
-            c.faceUp = true
-            waste.add(c)
+            val n = minOf(drawCount, stock.size)
+            repeat(n) {
+                val c = stock.removeAt(stock.lastIndex)
+                c.faceUp = true
+                waste.add(c)
+            }
+            wasteFan = n
         }
         moves++
         return true
@@ -111,6 +125,7 @@ class Klondike {
         save()
         repeat(cards.size) { src.removeAt(src.lastIndex) }
         pile(to).addAll(cards)
+        if (from.type == PileType.WASTE) wasteFan = (wasteFan - 1).coerceAtLeast(if (waste.isEmpty()) 0 else 1)
         if (from.type == PileType.TABLEAU && src.isNotEmpty() && !src.last().faceUp) {
             src.last().faceUp = true
         }

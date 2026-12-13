@@ -68,6 +68,11 @@ class GameView(ctx: Context) : View(ctx) {
         game.newGame()
     }
 
+    /** Muda entre tirar 1 ou 3 cartas; começa um jogo novo. */
+    var drawCount: Int
+        get() = game.drawCount
+        set(v) { game.drawCount = v; newGame() }
+
     fun newGame() {
         removeCallbacks(autoFinish)
         game.newGame()
@@ -109,6 +114,14 @@ class GameView(ctx: Context) : View(ctx) {
 
     private fun pileX(col: Int) = gap + col * (cw + gap)
 
+    // cartas viradas visíveis em leque e posição de cada uma
+    private fun fanVisible(): Int = minOf(game.waste.size, maxOf(1, game.wasteFan), if (game.drawCount == 3) 3 else 1)
+    private fun fanStep() = (cw + gap) * 0.5f
+    private fun wasteX(i: Int): Float {
+        val first = game.waste.size - fanVisible()
+        return pileX(1) + (i - first).coerceAtLeast(0) * fanStep()
+    }
+
     private fun columnOffsets(t: Int): Pair<Float, Float> {
         val p = game.tableau[t]
         var d = ch * 0.12f
@@ -135,7 +148,7 @@ class GameView(ctx: Context) : View(ctx) {
 
     private fun cardPos(ref: PileRef, i: Int): Pair<Float, Float> = when (ref.type) {
         PileType.STOCK -> pileX(0) to topY
-        PileType.WASTE -> pileX(1) to topY
+        PileType.WASTE -> wasteX(i) to topY
         PileType.FOUNDATION -> pileX(3 + ref.index) to topY
         PileType.TABLEAU -> pileX(ref.index) to tableauY(ref.index, i)
     }
@@ -151,8 +164,10 @@ class GameView(ctx: Context) : View(ctx) {
         if (y >= topY && y <= topY + ch) {
             return when (col) {
                 0 -> PileRef(PileType.STOCK) to -1
-                1 -> if (game.waste.isNotEmpty()) PileRef(PileType.WASTE) to game.waste.lastIndex else null
-                2 -> null
+                1, 2 -> {
+                    val last = game.waste.lastIndex
+                    if (last >= 0 && x >= wasteX(last) && x <= wasteX(last) + cw) PileRef(PileType.WASTE) to last else null
+                }
                 else -> {
                     val f = game.foundations[col - 3]
                     if (f.isNotEmpty()) PileRef(PileType.FOUNDATION, col - 3) to f.lastIndex else null
@@ -221,9 +236,15 @@ class GameView(ctx: Context) : View(ctx) {
 
         // cartas viradas
         val wasteRef = PileRef(PileType.WASTE)
-        val wasteTop = if (isDragged(wasteRef, game.waste.lastIndex)) game.waste.lastIndex - 1 else game.waste.lastIndex
-        if (wasteTop >= 0) drawCard(c, game.waste[wasteTop], pileX(1), topY)
-        else drawEmpty(c, pileX(1), topY, "")
+        if (game.waste.isEmpty()) drawEmpty(c, pileX(1), topY, "")
+        else {
+            val first = (game.waste.size - fanVisible()).coerceAtLeast(0)
+            if (first > 0) drawCard(c, game.waste[first - 1], pileX(1), topY)
+            for (i in first until game.waste.size) {
+                if (isDragged(wasteRef, i)) break
+                drawCard(c, game.waste[i], wasteX(i), topY)
+            }
+        }
 
         // pilhas finais
         for (f in 0 until 4) {
