@@ -11,10 +11,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class MainActivity : Activity() {
+    private lateinit var musica: Musica
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(0x08, 0x45, 0x22)
 
+        musica = Musica(this)
         val game = GameView(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -27,11 +30,15 @@ class MainActivity : Activity() {
         }
         val btnNew = Button(this).apply {
             text = "Novo jogo"
-            setOnClickListener { game.newGame() }
+            setOnClickListener { game.newGame(); musica.proxima() }
         }
         val btnUndo = Button(this).apply {
             text = "Desfazer"
             setOnClickListener { game.undo() }
+        }
+        val btnMusica = Button(this).apply {
+            text = if (musica.ligada) "♪ Música" else "♪ Sem som"
+            setOnClickListener { text = if (musica.alternar()) "♪ Música" else "♪ Sem som" }
         }
         val info = TextView(this).apply {
             setTextColor(Color.WHITE)
@@ -40,6 +47,7 @@ class MainActivity : Activity() {
         }
         bar.addView(btnNew, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         bar.addView(btnUndo, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        bar.addView(btnMusica, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         bar.addView(info, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
 
         game.onStatus = { info.text = it }
@@ -49,4 +57,8 @@ class MainActivity : Activity() {
         root.addView(game, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
+
+    override fun onResume() { super.onResume(); musica.retomar() }
+    override fun onPause() { musica.pausar(); super.onPause() }
+    override fun onDestroy() { musica.libertar(); super.onDestroy() }
 }
